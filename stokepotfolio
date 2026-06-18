@@ -1,0 +1,365 @@
+"""
+============================================================
+  Stock Portfolio Tracker
+  CodeAlpha Internship Task
+  Author: CodeAlpha Intern
+  Description: A Python OOP-based stock portfolio tracker
+               that calculates investment, shows summary,
+               and saves results to CSV.
+============================================================
+"""
+
+import csv
+import os
+from datetime import datetime
+
+
+# ─────────────────────────────────────────────
+#  CONSTANTS — Hardcoded stock price dictionary
+# ─────────────────────────────────────────────
+STOCK_PRICES = {
+    "AAPL":  180,   # Apple Inc.
+    "TSLA":  250,   # Tesla Inc.
+    "GOOGL": 150,   # Alphabet Inc.
+    "MSFT":  350,   # Microsoft Corp.
+}
+
+CSV_FILENAME = "portfolio_summary.csv"
+
+
+# ─────────────────────────────────────────────
+#  CLASS: Stock
+#  Represents a single stock holding
+# ─────────────────────────────────────────────
+class Stock:
+    """Encapsulates a single stock holding (symbol, quantity, price)."""
+
+    def __init__(self, symbol: str, quantity: int, price_per_share: float):
+        """
+        Initialize a Stock object.
+
+        Args:
+            symbol          : Stock ticker symbol (e.g., 'AAPL')
+            quantity        : Number of shares purchased
+            price_per_share : Current price per share (USD)
+        """
+        self.symbol          = symbol.upper()
+        self.quantity        = quantity
+        self.price_per_share = price_per_share
+
+    @property
+    def total_value(self) -> float:
+        """Calculate total investment value for this holding."""
+        return self.quantity * self.price_per_share
+
+    def __repr__(self) -> str:
+        return (f"Stock(symbol={self.symbol}, qty={self.quantity}, "
+                f"price=${self.price_per_share:.2f}, "
+                f"total=${self.total_value:.2f})")
+
+
+# ─────────────────────────────────────────────
+#  CLASS: Portfolio
+#  Manages a collection of Stock holdings
+# ─────────────────────────────────────────────
+class Portfolio:
+    """Manages multiple Stock holdings and computes summary statistics."""
+
+    def __init__(self, owner_name: str):
+        """
+        Initialize Portfolio for a given investor.
+
+        Args:
+            owner_name : Name of the portfolio owner
+        """
+        self.owner_name  = owner_name
+        self.holdings    = []          # List of Stock objects
+        self.created_at  = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    # ── Add a stock holding ──────────────────
+    def add_stock(self, symbol: str, quantity: int) -> None:
+        """
+        Add a stock to the portfolio after validating inputs.
+
+        Args:
+            symbol   : Stock ticker symbol
+            quantity : Number of shares to purchase
+
+        Raises:
+            ValueError : If symbol not found or quantity is invalid
+        """
+        symbol = symbol.upper().strip()
+
+        # Validate symbol exists in our price dictionary
+        if symbol not in STOCK_PRICES:
+            raise ValueError(
+                f"'{symbol}' is not a valid stock symbol. "
+                f"Available: {', '.join(STOCK_PRICES.keys())}"
+            )
+
+        # Validate quantity is a positive integer
+        if quantity <= 0:
+            raise ValueError("Quantity must be a positive integer greater than 0.")
+
+        price = STOCK_PRICES[symbol]
+        stock = Stock(symbol, quantity, price)
+        self.holdings.append(stock)
+        print(f"  ✅  Added {quantity} share(s) of {symbol} @ ${price}/share "
+              f"→ ${stock.total_value:.2f}")
+
+    # ── Portfolio total value ────────────────
+    @property
+    def total_investment(self) -> float:
+        """Return sum of all holdings' total values."""
+        return sum(stock.total_value for stock in self.holdings)
+
+    # ── Highest value holding ────────────────
+    def highest_value_stock(self) -> Stock | None:
+        """Return the Stock with the highest total investment."""
+        return max(self.holdings, key=lambda s: s.total_value) if self.holdings else None
+
+    # ── Lowest value holding ─────────────────
+    def lowest_value_stock(self) -> Stock | None:
+        """Return the Stock with the lowest total investment."""
+        return min(self.holdings, key=lambda s: s.total_value) if self.holdings else None
+
+    # ── Portfolio weight (%) per stock ───────
+    def weight(self, stock: Stock) -> float:
+        """Return portfolio weight of a single stock as a percentage."""
+        if self.total_investment == 0:
+            return 0.0
+        return (stock.total_value / self.total_investment) * 100
+
+    # ── Display detailed summary ─────────────
+    def display_summary(self) -> None:
+        """Print a formatted portfolio summary table to the console."""
+        if not self.holdings:
+            print("\n⚠️  Portfolio is empty. No stocks added.")
+            return
+
+        width = 72
+        line  = "─" * width
+
+        print("\n")
+        print("=" * width)
+        print(f"{'📊  STOCK PORTFOLIO SUMMARY':^{width}}")
+        print("=" * width)
+        print(f"  Investor   : {self.owner_name}")
+        print(f"  Date/Time  : {self.created_at}")
+        print(line)
+
+        # Table header
+        print(f"  {'Symbol':<8} {'Qty':>6} {'Price/Share':>14} "
+              f"{'Total Value':>14} {'Weight':>8}")
+        print(line)
+
+        # Each holding row
+        for stock in self.holdings:
+            w = self.weight(stock)
+            print(f"  {stock.symbol:<8} {stock.quantity:>6} "
+                  f"${stock.price_per_share:>12.2f} "
+                  f"${stock.total_value:>12.2f} "
+                  f"{w:>7.2f}%")
+
+        print(line)
+        print(f"  {'TOTAL INVESTMENT':>43}  ${self.total_investment:>12.2f}")
+        print("=" * width)
+
+        # Insights
+        hi = self.highest_value_stock()
+        lo = self.lowest_value_stock()
+        print(f"\n  📈  Highest Investment : {hi.symbol}  (${hi.total_value:.2f})")
+        print(f"  📉  Lowest  Investment : {lo.symbol}  (${lo.total_value:.2f})")
+        print(f"  🔢  Total Holdings     : {len(self.holdings)} stock(s)\n")
+
+    # ── Save portfolio to CSV ────────────────
+    def save_to_csv(self, filename: str = CSV_FILENAME) -> None:
+        """
+        Save the portfolio summary to a CSV file.
+
+        Args:
+            filename : Output CSV filename (default: portfolio_summary.csv)
+        """
+        if not self.holdings:
+            print("⚠️  Nothing to save — portfolio is empty.")
+            return
+
+        try:
+            with open(filename, mode="w", newline="", encoding="utf-8") as csvfile:
+                writer = csv.writer(csvfile)
+
+                # Write metadata header rows
+                writer.writerow(["Stock Portfolio Summary"])
+                writer.writerow(["Investor", self.owner_name])
+                writer.writerow(["Date/Time", self.created_at])
+                writer.writerow([])  # blank separator
+
+                # Write column headers
+                writer.writerow(
+                    ["Symbol", "Company", "Quantity",
+                     "Price Per Share (USD)", "Total Value (USD)", "Portfolio Weight (%)"]
+                )
+
+                # Company name lookup for readability
+                company_names = {
+                    "AAPL":  "Apple Inc.",
+                    "TSLA":  "Tesla Inc.",
+                    "GOOGL": "Alphabet Inc.",
+                    "MSFT":  "Microsoft Corp.",
+                }
+
+                # Write each holding
+                for stock in self.holdings:
+                    writer.writerow([
+                        stock.symbol,
+                        company_names.get(stock.symbol, "N/A"),
+                        stock.quantity,
+                        f"{stock.price_per_share:.2f}",
+                        f"{stock.total_value:.2f}",
+                        f"{self.weight(stock):.2f}",
+                    ])
+
+                # Write totals row
+                writer.writerow([])
+                writer.writerow(
+                    ["TOTAL", "", "", "", f"{self.total_investment:.2f}", "100.00"]
+                )
+
+            abs_path = os.path.abspath(filename)
+            print(f"  💾  Portfolio saved to: {abs_path}\n")
+
+        except IOError as e:
+            # Handle file I/O errors gracefully
+            print(f"  ❌  Error saving CSV: {e}")
+
+
+# ─────────────────────────────────────────────
+#  HELPER FUNCTIONS
+# ─────────────────────────────────────────────
+
+def display_available_stocks() -> None:
+    """Print all available stock symbols and their prices."""
+    print("\n  📋  Available Stocks:")
+    print("  " + "─" * 36)
+    print(f"  {'Symbol':<10} {'Company':<20} {'Price':>6}")
+    print("  " + "─" * 36)
+
+    company_names = {
+        "AAPL":  "Apple Inc.",
+        "TSLA":  "Tesla Inc.",
+        "GOOGL": "Alphabet Inc.",
+        "MSFT":  "Microsoft Corp.",
+    }
+    for symbol, price in STOCK_PRICES.items():
+        print(f"  {symbol:<10} {company_names[symbol]:<20} ${price:>5}")
+    print("  " + "─" * 36 + "\n")
+
+
+def get_investor_name() -> str:
+    """Prompt user for their name with basic validation."""
+    while True:
+        name = input("  Enter your name: ").strip()
+        if name:
+            return name
+        print("  ⚠️  Name cannot be empty. Please try again.")
+
+
+def get_stock_input() -> tuple[str, int] | None:
+    """
+    Prompt the user to enter a stock symbol and quantity.
+
+    Returns:
+        Tuple of (symbol, quantity) or None if user wants to stop.
+    """
+    print("\n  (Type 'DONE' as the stock symbol when finished)\n")
+
+    symbol = input("  Enter Stock Symbol (e.g., AAPL): ").strip().upper()
+
+    # Exit signal
+    if symbol == "DONE":
+        return None
+
+    # Get and validate quantity
+    try:
+        qty_str = input(f"  Enter quantity for {symbol}: ").strip()
+        quantity = int(qty_str)
+    except ValueError:
+        # User entered a non-integer value
+        print(f"  ❌  Invalid quantity '{qty_str}'. Please enter a whole number.")
+        return ("__RETRY__", 0)   # Signal caller to retry this iteration
+
+    return (symbol, quantity)
+
+
+def ask_add_more() -> bool:
+    """Ask the user if they want to add another stock."""
+    choice = input("\n  ➕  Add another stock? (yes/no): ").strip().lower()
+    return choice in ("yes", "y")
+
+
+# ─────────────────────────────────────────────
+#  MAIN APPLICATION ENTRY POINT
+# ─────────────────────────────────────────────
+
+def main() -> None:
+    """Main function — orchestrates the portfolio tracker flow."""
+
+    # ── Welcome Banner ───────────────────────
+    print("\n" + "=" * 60)
+    print("       💹  STOCK PORTFOLIO TRACKER  💹")
+    print("          CodeAlpha Internship Project")
+    print("=" * 60)
+
+    # ── Get investor name ────────────────────
+    owner_name = get_investor_name()
+    portfolio  = Portfolio(owner_name)
+
+    # ── Show available stocks ────────────────
+    display_available_stocks()
+
+    # ── Stock entry loop ─────────────────────
+    print("  📥  Enter the stocks you want to add to your portfolio.\n")
+
+    while True:
+        result = get_stock_input()
+
+        if result is None:
+            # User typed DONE
+            break
+
+        symbol, quantity = result
+
+        if symbol == "__RETRY__":
+            # Invalid quantity entered — just continue loop
+            continue
+
+        try:
+            portfolio.add_stock(symbol, quantity)
+        except ValueError as e:
+            # Catch invalid symbol or quantity errors
+            print(f"  ❌  Error: {e}")
+
+        # Ask if they want to add more
+        if not ask_add_more():
+            break
+
+    # ── Display portfolio summary ────────────
+    portfolio.display_summary()
+
+    # ── Save to CSV ──────────────────────────
+    if portfolio.holdings:
+        save_choice = input("  💾  Save portfolio to CSV? (yes/no): ").strip().lower()
+        if save_choice in ("yes", "y"):
+            portfolio.save_to_csv()
+        else:
+            print("  ℹ️  CSV not saved.\n")
+
+    print("  ✅  Thank you for using Stock Portfolio Tracker!")
+    print("  🎓  CodeAlpha Internship Project\n")
+
+
+# ─────────────────────────────────────────────
+#  Run only when executed directly
+# ─────────────────────────────────────────────
+if __name__ == "__main__":
+    main()
