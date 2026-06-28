@@ -1,0 +1,10 @@
+Stock Portfolio Tracker – CodeAlpha Internship
+Generated on:,2026-06-09 11:46:18
+
+Symbol,Company,Quantity,Price (USD),Total Value (USD),Weight (%)
+AAPL,Apple Inc.,10,180.00,1800.00,33.96
+TSLA,Tesla Inc.,5,250.00,1250.00,23.58
+GOOGL,Alphabet Inc.,8,150.00,1200.00,22.64
+MSFT,Microsoft Corp.,3,350.00,1050.00,19.81
+
+TOTAL,,,,5300.00,100.00
